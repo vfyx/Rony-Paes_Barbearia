@@ -2,7 +2,7 @@
 require __DIR__ . '/includes/functions.php';
 $cfg = config();
 $servicos = db()->query('SELECT * FROM servicos WHERE ativo = 1 ORDER BY ordem, nome')->fetchAll();
-$barbeiros = db()->query('SELECT * FROM barbeiros WHERE ativo = 1 ORDER BY nome')->fetchAll();
+$barbeiros = db()->query('SELECT * FROM barbeiros WHERE ativo = 1 ORDER BY ordem, nome')->fetchAll();
 $destaques = db()->query('SELECT d.*, b.nome barbeiro_nome FROM destaques d LEFT JOIN barbeiros b ON b.id=d.barbeiro_id
     WHERE d.ativo = 1 ORDER BY d.criado_em DESC, d.id DESC LIMIT 10')->fetchAll();
 $titulo = $cfg['nome'] . ' | Agende seu horário';
@@ -11,15 +11,43 @@ require __DIR__ . '/includes/nav.php';
 ?>
 
 <!-- HERO -->
-<section class="relative min-h-[92vh] flex items-center pt-16">
+<section class="relative min-h-[92vh] flex items-center pt-20">
     <div class="absolute inset-0">
-        <img src="<?= e($cfg['foto_hero']) ?>" alt="" class="w-full h-full object-cover opacity-30">
-        <div class="absolute inset-0 bg-gradient-to-t from-fundo via-fundo/70 to-fundo/30"></div>
+        <?php
+        // Foto do topo: a da barbearia (assets/barbearia.jpg) ou, enquanto não existir, uma genérica
+        $hero = (string)$cfg['foto_hero'];
+        if (!preg_match('#^https?://#', $hero)) {
+            $hero = is_file(__DIR__ . '/' . $hero)
+                ? $hero . '?v=' . filemtime(__DIR__ . '/' . $hero)
+                : 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1600&q=70';
+        }
+        ?>
+        <img src="<?= e($hero) ?>" alt="" class="w-full h-full object-cover opacity-70">
+        <!-- Escurece mais à esquerda (onde fica o texto) e embaixo (emenda com o resto da página) -->
+        <div class="absolute inset-0 bg-gradient-to-r from-fundo via-fundo/75 to-fundo/20"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-fundo via-transparent to-fundo/40"></div>
     </div>
     <div class="relative max-w-6xl mx-auto px-4 w-full">
-        <div class="h-2 w-24 listra mb-6 rounded"></div>
-        <h1 class="font-titulo text-6xl sm:text-7xl md:text-8xl text-white leading-none tracking-wide">
-            <?= e($cfg['nome']) ?>
+        <?php [$nomeScript, $nomeCaixa] = nome_partes(); $anos = (int)date('Y') - (int)($cfg['desde'] ?? date('Y')); ?>
+        <?php if (!empty($cfg['desde'])): ?>
+            <!-- Selo "Since 2012" do logo -->
+            <div class="inline-flex items-center gap-3 rounded-full border border-ouro/40 bg-black/40 backdrop-blur px-4 py-2 mb-8">
+                <span class="font-marca text-[11px] font-semibold uppercase tracking-[0.3em] text-white">Desde</span>
+                <?= icone('poste', 'h-6 w-auto text-ouro') ?>
+                <span class="font-marca text-[11px] font-semibold uppercase tracking-[0.3em] text-white"><?= (int)$cfg['desde'] ?></span>
+                <?php if ($anos > 0): ?><span class="h-4 w-px bg-white/20"></span><span class="text-xs text-neutral-300"><?= $anos ?> anos de tradição</span><?php endif; ?>
+            </div>
+        <?php endif; ?>
+        <!-- Nome no estilo do logo: manuscrito + "BARBEARIA" espaçado entre linhas douradas -->
+        <h1 class="text-white leading-none" aria-label="<?= e($cfg['nome']) ?>">
+            <span class="block font-script text-7xl sm:text-8xl md:text-9xl pb-2"><?= e($nomeScript) ?></span>
+            <?php if ($nomeCaixa): ?>
+                <span class="mt-3 flex items-center gap-4 max-w-md">
+                    <span class="h-px flex-1 bg-ouro"></span>
+                    <span class="font-marca text-lg sm:text-2xl font-semibold uppercase tracking-[0.55em] pl-[0.55em]"><?= e($nomeCaixa) ?></span>
+                    <span class="h-px flex-1 bg-ouro"></span>
+                </span>
+            <?php endif; ?>
         </h1>
         <p class="mt-4 text-lg md:text-xl text-neutral-300 max-w-xl"><?= e($cfg['slogan']) ?></p>
         <div class="mt-8 flex flex-col sm:flex-row gap-3">
@@ -36,13 +64,19 @@ require __DIR__ . '/includes/nav.php';
 
 <!-- SERVIÇOS -->
 <section id="servicos" class="max-w-6xl mx-auto px-4 py-20">
-    <p class="text-ouro uppercase tracking-[0.3em] text-xs font-semibold">Tabela</p>
-    <h2 class="font-titulo text-5xl text-white mt-2">Serviços</h2>
+    <?= titulo_secao('Tabela', 'Serviços') ?>
     <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <?php foreach ($servicos as $s): ?>
             <a href="agendar.php?servico=<?= $s['id'] ?>" class="group bg-card border border-white/5 rounded-2xl p-6 hover:border-ouro/60 transition">
                 <div class="flex items-start justify-between gap-4">
-                    <h3 class="text-xl font-semibold text-white"><?= e($s['nome']) ?></h3>
+                    <h3 class="flex items-center gap-3 text-xl font-semibold text-white">
+                        <!-- Ícone do serviço num círculo dourado, como o anel do logo -->
+                        <span class="w-11 h-11 shrink-0 rounded-full border border-ouro/50 text-ouro flex items-center justify-center
+                                     transition duration-300 group-hover:bg-ouro group-hover:text-black group-hover:-rotate-6">
+                            <?= icone_servico($s) ?>
+                        </span>
+                        <?= e($s['nome']) ?>
+                    </h3>
                     <span class="text-ouro font-bold whitespace-nowrap"><?= dinheiro($s['preco']) ?></span>
                 </div>
                 <p class="mt-2 text-sm text-neutral-400"><?= e($s['descricao']) ?></p>
@@ -60,8 +94,7 @@ require __DIR__ . '/includes/nav.php';
 <section id="destaques" class="max-w-6xl mx-auto px-4 pb-20">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-ouro uppercase tracking-[0.3em] text-xs font-semibold">Destaques</p>
-            <h2 class="font-titulo text-5xl text-white mt-2">Antes e depois</h2>
+            <?= titulo_secao('Destaques', 'Antes e depois') ?>
             <p class="mt-2 text-neutral-400">Arraste a linha sobre a foto para comparar.</p>
         </div>
         <div class="flex items-center gap-3">
@@ -89,19 +122,21 @@ require __DIR__ . '/includes/nav.php';
 <!-- EQUIPE -->
 <section id="equipe" class="bg-card/50 border-y border-white/5">
     <div class="max-w-6xl mx-auto px-4 py-20">
-        <p class="text-ouro uppercase tracking-[0.3em] text-xs font-semibold">Profissionais</p>
-        <h2 class="font-titulo text-5xl text-white mt-2">Nossa equipe</h2>
-        <div class="mt-10 grid gap-6 grid-cols-2 md:grid-cols-4">
+        <?= titulo_secao('Profissionais', 'Nossa equipe') ?>
+        <div class="mt-12 grid gap-8 grid-cols-2 md:grid-cols-4">
             <?php foreach ($barbeiros as $b): ?>
-                <div class="text-center">
-                    <div class="aspect-square rounded-2xl overflow-hidden bg-fundo border border-white/5 flex items-center justify-center">
-                        <?php if ($b['foto']): ?>
-                            <img src="<?= e($b['foto']) ?>" alt="<?= e($b['nome']) ?>" class="w-full h-full object-cover">
-                        <?php else: ?>
-                            <span class="font-titulo text-6xl text-ouro"><?= e(mb_substr($b['nome'], 0, 1)) ?></span>
-                        <?php endif; ?>
+                <div class="group text-center">
+                    <!-- Foto em círculo com anel dourado, como o logo -->
+                    <div class="mx-auto w-full max-w-[200px] aspect-square rounded-full border-2 border-ouro p-1.5 transition-transform duration-500 group-hover:-rotate-3">
+                        <div class="w-full h-full rounded-full overflow-hidden bg-fundo flex items-center justify-center">
+                            <?php if ($b['foto']): ?>
+                                <img src="<?= e($b['foto']) ?>" alt="<?= e($b['nome']) ?>" class="w-full h-full object-cover">
+                            <?php else: ?>
+                                <span class="font-script text-6xl md:text-7xl text-white"><?= e(mb_substr($b['nome'], 0, 1)) ?></span>
+                            <?php endif; ?>
+                        </div>
                     </div>
-                    <h3 class="mt-3 font-semibold text-white"><?= e($b['nome']) ?></h3>
+                    <h3 class="mt-4 font-script text-3xl text-white"><?= e($b['nome']) ?></h3>
                     <p class="text-sm text-neutral-400"><?= e($b['especialidade']) ?></p>
                 </div>
             <?php endforeach; ?>
@@ -112,8 +147,7 @@ require __DIR__ . '/includes/nav.php';
 <!-- CONTATO -->
 <section id="contato" class="max-w-6xl mx-auto px-4 py-20 grid gap-10 md:grid-cols-2">
     <div>
-        <p class="text-ouro uppercase tracking-[0.3em] text-xs font-semibold">Visite</p>
-        <h2 class="font-titulo text-5xl text-white mt-2">Onde estamos</h2>
+        <?= titulo_secao('Visite', 'Onde estamos') ?>
         <p class="mt-6 text-neutral-300"> <?= e($cfg['endereco']) ?></p>
         <ul class="mt-6 space-y-2">
             <?php foreach ($cfg['horario_texto'] as $dia => $hora): ?>

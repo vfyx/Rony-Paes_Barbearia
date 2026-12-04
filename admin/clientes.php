@@ -37,13 +37,14 @@ $st = $pdo->prepare($sql);
 $st->execute($p);
 $lista = $st->fetchAll();
 
-// Próximos horários de cada cliente da lista (para confirmar ou recusar)
+// Horários em aberto de cada cliente: os futuros (confirmar/recusar) e os que já passaram sem fechamento (concluir/faltou)
 $proximos = [];
 if ($lista) {
     $ids = implode(',', array_map(fn($c) => (int)$c['id'], $lista));
-    $rows = $pdo->query("SELECT a.id, a.cliente_id, a.inicio, a.confirmado, s.nome servico_nome, b.nome barbeiro_nome
+    $rows = $pdo->query("SELECT a.id, a.cliente_id, a.inicio, a.fim, a.preco, a.confirmado, (a.inicio <= NOW()) ja_comecou,
+            s.nome servico_nome, b.nome barbeiro_nome
         FROM agendamentos a JOIN servicos s ON s.id=a.servico_id JOIN barbeiros b ON b.id=a.barbeiro_id
-        WHERE a.cliente_id IN ($ids) AND a.status='agendado' AND a.inicio >= NOW() ORDER BY a.inicio")->fetchAll();
+        WHERE a.cliente_id IN ($ids) AND a.status='agendado' ORDER BY a.inicio")->fetchAll();
     foreach ($rows as $r) $proximos[$r['cliente_id']][] = $r;
 }
 
@@ -78,13 +79,17 @@ require __DIR__ . '/_topo.php';
                 </div>
             </div>
             <p class="text-xs text-neutral-500 mt-2">Última visita: <?= $c['ultima'] ? data_br($c['ultima'], false) : '—' ?></p>
-            <?php foreach ($proximos[$c['id']] ?? [] as $ag): ?>
-                <div class="mt-3 flex flex-wrap items-center gap-2 bg-fundo border <?= $ag['confirmado'] ? 'border-green-500/20' : 'border-yellow-500/30' ?> rounded-lg px-3 py-2 text-sm">
+            <?php foreach ($proximos[$c['id']] ?? [] as $ag): $passou = (bool)$ag['ja_comecou']; ?>
+                <div class="mt-3 flex flex-wrap items-center gap-2 bg-fundo border <?= $passou ? 'border-red-500/40' : ($ag['confirmado'] ? 'border-green-500/20' : 'border-yellow-500/30') ?> rounded-lg px-3 py-2 text-sm">
                     <div class="flex-1 min-w-[160px]">
-                        <p class="text-white"><?= data_br($ag['inicio'], false) ?> às <?= substr($ag['inicio'], 11, 5) ?></p>
-                        <p class="text-xs text-neutral-500"><?= e($ag['servico_nome']) ?> · <?= e($ag['barbeiro_nome']) ?></p>
+                        <p class="text-white"><?= data_br($ag['inicio'], false) ?> às <?= substr($ag['inicio'], 11, 5) ?>
+                            <?php if ($passou): ?><span class="ml-1 text-xs text-red-300">· <?= strtotime($ag['fim']) < time() ? 'sem fechamento' : 'em atendimento' ?></span><?php endif; ?>
+                        </p>
+                        <p class="text-xs text-neutral-500"><?= e($ag['servico_nome']) ?> · <?= e($ag['barbeiro_nome']) ?> · <?= dinheiro($ag['preco']) ?></p>
                     </div>
-                    <?php if ($ag['confirmado']): ?>
+                    <?php if ($passou): ?>
+                        <?php $p = $ag; $voltarFech = $_SERVER['REQUEST_URI']; include __DIR__ . '/_fechamento.php'; ?>
+                    <?php elseif ($ag['confirmado']): ?>
                         <span class="text-xs px-2 py-1 rounded-full bg-green-500/15 text-green-300">Confirmado ✓</span>
                     <?php else: ?>
                         <form method="post" action="acao.php" class="flex gap-2">

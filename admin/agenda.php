@@ -3,7 +3,7 @@ require __DIR__ . '/../includes/functions.php';
 $pdo = db();
 $data = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['data'] ?? '') ? $_GET['data'] : date('Y-m-d');
 $filtro = (int)($_GET['barbeiro'] ?? 0);
-$barbeiros = $pdo->query('SELECT * FROM barbeiros WHERE ativo=1 ORDER BY nome')->fetchAll();
+$barbeiros = $pdo->query('SELECT * FROM barbeiros WHERE ativo=1 ORDER BY ordem, nome')->fetchAll();
 $servicos = $pdo->query('SELECT * FROM servicos WHERE ativo=1 ORDER BY ordem, nome')->fetchAll();
 
 $sql = "SELECT a.*, c.nome cliente_nome, c.telefone, s.nome servico_nome, b.nome barbeiro_nome

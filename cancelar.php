@@ -26,7 +26,7 @@ require __DIR__ . '/includes/header.php';
 require __DIR__ . '/includes/nav.php';
 ?>
 <main class="max-w-md mx-auto px-4 pt-28 pb-10">
-    <h1 class="font-titulo text-4xl text-white">Meu agendamento</h1>
+    <?= titulo_secao('Agendamento', 'Meu agendamento', 'h1', false, 'text-5xl') ?>
     <?php if (!$ag): ?>
         <p class="mt-6 text-neutral-400">Agendamento não encontrado.</p>
     <?php else: ?>

@@ -24,6 +24,105 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'
 
 function dinheiro($v): string { return 'R$ ' . number_format((float)$v, 2, ',', '.'); }
 
+/* ---------------- Identidade visual (inspirada no logo) ---------------- */
+
+/** Separa o nome como no logo: "Rony Paes" (manuscrito) + "Barbearia" (letras espaçadas). */
+function nome_partes(): array
+{
+    $nome = (string)config('nome');
+    return preg_match('/^(.+?)\s+(barbearia)$/iu', $nome, $m) ? [$m[1], $m[2]] : [$nome, ''];
+}
+
+/** Texto em caixa alta espaçada entre duas linhas douradas, como o "——— BARBEARIA ———" do logo. */
+function divisor(string $texto, bool $centro = false): string
+{
+    $linha = '<span class="h-px shrink bg-ouro/80 ' . ($centro ? 'w-10 sm:w-16 min-w-3' : 'w-8 shrink-0') . '"></span>';
+    return '<div class="flex items-center gap-3 text-ouro ' . ($centro ? 'justify-center' : '') . '">' . $linha
+        . '<span class="font-marca text-[11px] sm:text-xs font-semibold uppercase tracking-[0.45em] pl-[0.45em] whitespace-nowrap">' . e($texto) . '</span>'
+        . $linha . '</div>';
+}
+
+/** Título de seção: divisor + título manuscrito. */
+function titulo_secao(string $rotulo, string $titulo, string $tag = 'h2', bool $centro = false, string $tamanho = 'text-5xl md:text-6xl'): string
+{
+    return divisor($rotulo, $centro)
+        . "<$tag class=\"font-script $tamanho text-white mt-3 leading-tight " . ($centro ? 'text-center' : '') . '">' . e($titulo) . "</$tag>";
+}
+
+/** Ícones do logo: 'navalha' e 'poste' (poste de barbeiro). Herdam a cor do texto (currentColor). */
+function icone(string $nome, string $classe = 'h-5 w-auto'): string
+{
+    if ($nome === 'poste') {
+        $listras = '';
+        for ($y = -6; $y < 24; $y += 5) $listras .= "M0 " . ($y + 6) . " L6 $y L6 " . ($y + 2.5) . " L0 " . ($y + 8.5) . "Z ";
+        return '<svg viewBox="0 0 12 30" class="' . $classe . '" aria-hidden="true">'
+            . '<rect x="2" y="0" width="8" height="3.5" rx="1.75" fill="currentColor"/>'
+            . '<rect x="3" y="4.5" width="6" height="21" rx="1" fill="none" stroke="currentColor" stroke-width="1"/>'
+            . '<svg x="3" y="4.5" width="6" height="21"><path d="' . $listras . '" fill="currentColor"/></svg>'
+            . '<rect x="2" y="26.5" width="8" height="3.5" rx="1.75" fill="currentColor"/></svg>';
+    }
+    // navalha aberta: lâmina reta + cabo inclinado com o pino
+    return '<svg viewBox="0 0 40 20" class="' . $classe . '" aria-hidden="true" fill="currentColor">'
+        . '<path d="M1 4.5h21l2.5 2.5v3.5H4.5L1 7.5z"/>'
+        . '<path d="M23.5 8.2l2-1.6 13 9.6a2.2 2.2 0 0 1-2.6 3.5L23.2 10z"/>'
+        . '<circle cx="25" cy="8.4" r="1.1" fill="#000"/><circle cx="35.6" cy="16.8" r="0.9" fill="#000"/></svg>';
+}
+
+/** Ícones de serviço (traço, 24x24, cor do texto). */
+function icones_servico(): array
+{
+    return [
+        'tesoura'     => 'Tesoura (corte)',
+        'navalha'     => 'Navalha',
+        'barba'       => 'Barba',
+        'combo'       => 'Tesoura + navalha (combo)',
+        'sobrancelha' => 'Sobrancelha',
+        'pincel'      => 'Pincel (pigmentação)',
+        'maquina'     => 'Máquina',
+        'toalha'      => 'Toalha quente',
+    ];
+}
+
+function icone_traco(string $nome, string $classe = 'h-6 w-6'): string
+{
+    $p = [
+        'tesoura'     => '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 19M8.6 16.4 20 5"/>',
+        'navalha'     => '<path d="M2.5 7.5h12l2 2V12H4.5l-2-2z"/><path d="m15.5 11 5.6 6.4a1.6 1.6 0 0 1-2.3 2.1L13 13.5"/>',
+        'barba'       => '<path d="M4 4v5.5C4 15 7.6 20 12 20s8-5 8-10.5V4"/><path d="M7.5 11.5c1.5-1.3 3-1.3 4.5 0 1.5-1.3 3-1.3 4.5 0"/><path d="M10 15.5h4"/>',
+        'sobrancelha' => '<path d="M3 8.5c3.5-3 14.5-3 18 0"/><path d="M2.5 15s3.5-4.5 9.5-4.5 9.5 4.5 9.5 4.5-3.5 4.5-9.5 4.5S2.5 15 2.5 15z"/><circle cx="12" cy="15" r="2.2"/>',
+        'pincel'      => '<path d="m14.5 4.5 5 5"/><path d="M19.3 2.7a2.1 2.1 0 0 1 3 3L12.5 15.5l-3-3z"/><path d="M9.5 12.5c-2.6-.3-4.4 1.3-4.6 3.7-.1 1.6-1 2.8-2.9 3.3 4.3 1.9 9.6.8 10.5-4z"/>',
+        'maquina'     => '<rect x="7" y="7" width="10" height="14.5" rx="3"/><path d="M6 2.5h12v4.5H6z"/><path d="M9 2.5V5M12 2.5V5M15 2.5V5M10 12h4"/>',
+        'toalha'      => '<path d="M6 10h12v10H6z"/><path d="M4 10h16"/><path d="M9 6c0-1.5 1-1.5 1-3M12.5 6c0-1.5 1-1.5 1-3M16 6c0-1.5 1-1.5 1-3"/>',
+    ];
+    if ($nome === 'combo') {
+        return '<span class="flex items-center -space-x-1.5">' . icone_traco('tesoura', 'h-5 w-5') . icone_traco('navalha', 'h-5 w-5') . '</span>';
+    }
+    return '<svg viewBox="0 0 24 24" class="' . $classe . '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        . ($p[$nome] ?? $p['navalha']) . '</svg>';
+}
+
+/** Ícone de um serviço: o escolhido no painel ou, se "automático", deduzido pelo nome. */
+function icone_servico(array $s): string
+{
+    $nome = $s['icone'] ?? '';
+    if (!isset(icones_servico()[$nome])) {
+        $n = mb_strtolower($s['nome']);
+        $temCorte = str_contains($n, 'corte') || str_contains($n, 'cabelo');
+        $temBarba = str_contains($n, 'barba');
+        $nome = match (true) {
+            $temCorte && $temBarba => 'combo',
+            $temBarba => 'barba',
+            str_contains($n, 'sobrancelha') => 'sobrancelha',
+            str_contains($n, 'pigment') || str_contains($n, 'luzes') || str_contains($n, 'tint') || str_contains($n, 'platin') => 'pincel',
+            str_contains($n, 'máquina') || str_contains($n, 'maquina') || str_contains($n, 'zero') => 'maquina',
+            str_contains($n, 'toalha') || str_contains($n, 'hidrat') || str_contains($n, 'relax') => 'toalha',
+            $temCorte => 'tesoura',
+            default => 'navalha',
+        };
+    }
+    return icone_traco($nome);
+}
+
 /** Endereço de uma foto: links externos (fotos de exemplo) ficam como estão; arquivos enviados ganham o prefixo da pasta. */
 function foto_url(string $caminho, string $prefixo = ''): string
 {
@@ -88,6 +187,70 @@ function csrf_validar(): void
 }
 
 function admin_logado(): bool { return !empty($_SESSION['admin']); }
+
+/* ---------------- Configurações salvas pelo painel (tabela configuracoes) ---------------- */
+
+function ajuste(string $chave, ?string $padrao = null): ?string
+{
+    static $cache = null;
+    if ($cache === null) {
+        try {
+            $cache = db()->query('SELECT chave, valor FROM configuracoes')->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (Throwable $e) {
+            $cache = []; // tabela ainda não criada: usa os padrões
+        }
+    }
+    return $cache[$chave] ?? $padrao;
+}
+
+function salvar_ajuste(string $chave, string $valor): void
+{
+    db()->prepare('INSERT INTO configuracoes (chave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)')
+        ->execute([$chave, $valor]);
+}
+
+/** Hash da senha do painel: a trocada pelo painel vale mais que a do config.php. */
+function admin_senha_hash(): string { return ajuste('admin_senha_hash') ?? (string)config('admin_senha_hash'); }
+
+/** A senha ainda é a padrão "barbearia123"? (o painel mostra um aviso) */
+function admin_senha_padrao(): bool { return password_verify('barbearia123', admin_senha_hash()); }
+
+/** Agendamentos futuros feitos pelo site que ainda não foram confirmados. */
+function total_pendentes(): int
+{
+    return (int)db()->query("SELECT COUNT(*) FROM agendamentos WHERE status='agendado' AND confirmado=0 AND inicio >= NOW()")->fetchColumn();
+}
+
+/** Atendimentos que já terminaram e ninguém marcou como concluído ou falta. */
+function total_sem_fechamento(): int
+{
+    return (int)db()->query("SELECT COUNT(*) FROM agendamentos WHERE status='agendado' AND fim < NOW()")->fetchColumn();
+}
+
+/** Número da bolinha vermelha do menu: tudo que precisa de uma ação no painel. */
+function total_a_resolver(): int { return total_pendentes() + total_sem_fechamento(); }
+
+/* ---------------- Fotos enviadas pelo painel ---------------- */
+
+/** Valida e salva uma imagem em uploads/$subpasta. Retorna o caminho público ou null. */
+function salvar_imagem(array $arq, string $subpasta): ?string
+{
+    if (($arq['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $arq['size'] > 8 * 1024 * 1024) return null;
+    $tipos = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($arq['tmp_name']);
+    if (!isset($tipos[$mime]) || !getimagesize($arq['tmp_name'])) return null;
+    $pasta = __DIR__ . "/../uploads/$subpasta";
+    if (!is_dir($pasta)) mkdir($pasta, 0775, true);
+    $nome = bin2hex(random_bytes(10)) . '.' . $tipos[$mime];
+    return move_uploaded_file($arq['tmp_name'], "$pasta/$nome") ? "uploads/$subpasta/$nome" : null;
+}
+
+/** Apaga uma imagem enviada (links externos e caminhos fora de uploads/ são ignorados). */
+function apagar_imagem(string $caminho): void
+{
+    $arquivo = __DIR__ . '/../' . $caminho;
+    if (preg_match('#^uploads/[a-z]+/[a-f0-9]+\.(jpg|png|webp)$#', $caminho) && is_file($arquivo)) @unlink($arquivo);
+}
 
 function exigir_admin(): void
 {

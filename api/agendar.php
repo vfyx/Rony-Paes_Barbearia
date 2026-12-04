@@ -94,6 +94,16 @@ $barbeiroNome = $bn->fetchColumn();
 $dados = ['cliente_nome' => $nome, 'servico_nome' => $servico['nome'], 'barbeiro_nome' => $barbeiroNome, 'inicio' => $inicio, 'token' => $token];
 enviar_whatsapp($telefone, "✅ Agendamento confirmado!\n\n" . mensagem_lembrete($dados));
 
+// Avisa o dono no WhatsApp (se ligado em Painel > Minha conta e a API estiver ativa)
+$telDono = ajuste('whatsapp_avisos') ?? (string)config('whatsapp');
+if (ajuste('avisar_whatsapp', '1') === '1' && strlen(so_digitos($telDono)) >= 12) {
+    enviar_whatsapp($telDono, "💈 Novo agendamento pelo site!\n\n"
+        . "👤 {$nome} (" . formatar_telefone($telefone) . ")\n"
+        . "✂️ {$servico['nome']} com {$barbeiroNome}\n"
+        . "📅 " . data_br($inicio) . "\n\n"
+        . "Confirme no painel: " . url_base() . "/admin/");
+}
+
 json_resposta([
     'ok' => true,
     'token' => $token,

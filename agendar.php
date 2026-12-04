@@ -2,13 +2,13 @@
 require __DIR__ . '/includes/functions.php';
 $cfg = config();
 $servicos = db()->query('SELECT id, nome, preco, duracao FROM servicos WHERE ativo = 1 ORDER BY ordem, nome')->fetchAll();
-$barbeiros = db()->query('SELECT id, nome, especialidade, foto FROM barbeiros WHERE ativo = 1 ORDER BY nome')->fetchAll();
+$barbeiros = db()->query('SELECT id, nome, especialidade, foto FROM barbeiros WHERE ativo = 1 ORDER BY ordem, nome')->fetchAll();
 $titulo = 'Agendar horário | ' . $cfg['nome'];
 require __DIR__ . '/includes/header.php';
 require __DIR__ . '/includes/nav.php';
 ?>
 <main class="max-w-2xl mx-auto px-4 pt-24 pb-10">
-    <h1 class="font-titulo text-5xl text-white">Agende seu horário</h1>
+    <?= titulo_secao('Agendamento', 'Agende seu horário', 'h1') ?>
 
     <!-- Progresso -->
     <ol id="progresso" class="mt-6 grid grid-cols-4 gap-2 text-[11px] uppercase tracking-wider text-neutral-500">
@@ -45,7 +45,7 @@ require __DIR__ . '/includes/nav.php';
                     <?php if ($b['foto']): ?>
                         <img src="<?= e($b['foto']) ?>" alt="" class="w-12 h-12 rounded-full object-cover">
                     <?php else: ?>
-                        <span class="w-12 h-12 rounded-full bg-ouro/10 text-ouro flex items-center justify-center font-titulo text-2xl"><?= e(mb_substr($b['nome'], 0, 1)) ?></span>
+                        <span class="w-12 h-12 rounded-full border border-ouro text-white flex items-center justify-center font-script text-2xl"><?= e(mb_substr($b['nome'], 0, 1)) ?></span>
                     <?php endif; ?>
                     <span><span class="block font-semibold text-white"><?= e($b['nome']) ?></span><span class="text-sm text-neutral-500"><?= e($b['especialidade']) ?></span></span>
                 </button>
@@ -90,7 +90,7 @@ require __DIR__ . '/includes/nav.php';
     <!-- Sucesso -->
     <section data-passo="5" class="mt-8 hidden text-center">
         <div class="w-20 h-20 mx-auto rounded-full bg-ouro/15 text-ouro flex items-center justify-center text-4xl">✓</div>
-        <h2 class="font-titulo text-4xl text-white mt-4">Tá marcado!</h2>
+        <h2 class="font-script text-5xl text-white mt-4">Tá marcado!</h2>
         <div id="confirmacao" class="mt-4 bg-card border border-white/5 rounded-xl p-5 text-left text-sm space-y-1"></div>
         <div class="mt-6 grid gap-3">
             <a id="linkAgenda" target="_blank" class="border border-white/20 py-3 rounded-full hover:border-ouro">📅 Adicionar ao Google Agenda</a>

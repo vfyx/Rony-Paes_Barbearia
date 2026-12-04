@@ -38,35 +38,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ((int)$st->fetchColumn() > 0) {
             $_SESSION['flash'] = 'Esse barbeiro tem agendamentos no histórico e não pode ser excluído. Use "Desativar" para tirá-lo do agendamento online.';
         } else {
+            $st = $pdo->prepare('SELECT foto FROM barbeiros WHERE id=?');
+            $st->execute([$id]);
+            $fotoAntiga = (string)$st->fetchColumn();
             $pdo->prepare('DELETE FROM barbeiros WHERE id=?')->execute([$id]); // as folgas saem junto (ON DELETE CASCADE)
+            if ($fotoAntiga !== '') apagar_imagem($fotoAntiga);
             $_SESSION['flash'] = 'Barbeiro excluído.';
         }
         header('Location: barbeiros.php');
         exit;
     } else {
+        // Foto: mantém a atual, troca pela enviada ou remove
+        $fotoAtual = '';
+        if ($id) {
+            $st = $pdo->prepare('SELECT foto FROM barbeiros WHERE id=?');
+            $st->execute([$id]);
+            $fotoAtual = (string)$st->fetchColumn();
+        }
+        $foto = $fotoAtual;
+        if (($_FILES['foto']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $nova = salvar_imagem($_FILES['foto'], 'equipe');
+            if (!$nova) {
+                $_SESSION['flash'] = 'Foto inválida. Use JPG, PNG ou WEBP com até 8 MB.';
+                header('Location: barbeiros.php' . ($id ? '?editar=' . $id : ''));
+                exit;
+            }
+            $foto = $nova;
+        } elseif (isset($_POST['remover_foto'])) {
+            $foto = '';
+        }
+
         $dias = array_map('intval', (array)($_POST['dias'] ?? []));
         $dados = [
-            trim($_POST['nome'] ?? ''), trim($_POST['foto'] ?? ''), trim($_POST['especialidade'] ?? ''),
+            trim($_POST['nome'] ?? ''), $foto, trim($_POST['especialidade'] ?? ''),
             min(100, max(0, (float)($_POST['comissao'] ?? 50))), implode(',', $dias),
             $hora($_POST['inicio'] ?? '') ?? '09:00', $hora($_POST['fim'] ?? '') ?? '19:00',
             $hora($_POST['almoco_inicio'] ?? ''), $hora($_POST['almoco_fim'] ?? ''),
-            trim($_POST['google_agenda_id'] ?? ''),
+            trim($_POST['google_agenda_id'] ?? ''), (int)($_POST['ordem'] ?? 0),
         ];
         if ($dados[0] === '') { $_SESSION['flash'] = 'Informe o nome.'; header('Location: barbeiros.php'); exit; }
         if ($id) {
-            $pdo->prepare('UPDATE barbeiros SET nome=?, foto=?, especialidade=?, comissao=?, dias=?, inicio=?, fim=?, almoco_inicio=?, almoco_fim=?, google_agenda_id=? WHERE id=?')
+            $pdo->prepare('UPDATE barbeiros SET nome=?, foto=?, especialidade=?, comissao=?, dias=?, inicio=?, fim=?, almoco_inicio=?, almoco_fim=?, google_agenda_id=?, ordem=? WHERE id=?')
                 ->execute([...$dados, $id]);
         } else {
-            $pdo->prepare('INSERT INTO barbeiros (nome, foto, especialidade, comissao, dias, inicio, fim, almoco_inicio, almoco_fim, google_agenda_id) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            $pdo->prepare('INSERT INTO barbeiros (nome, foto, especialidade, comissao, dias, inicio, fim, almoco_inicio, almoco_fim, google_agenda_id, ordem) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute($dados);
         }
+        if ($fotoAtual !== '' && $fotoAtual !== $foto) apagar_imagem($fotoAtual); // apaga a foto antiga
         $_SESSION['flash'] = 'Barbeiro salvo.';
     }
     header('Location: barbeiros.php' . ($id && $acao !== 'salvar' ? '?editar=' . $id : ''));
     exit;
 }
 
-$lista = $pdo->query('SELECT * FROM barbeiros ORDER BY ativo DESC, nome')->fetchAll();
+$lista = $pdo->query('SELECT * FROM barbeiros ORDER BY ativo DESC, ordem, nome')->fetchAll();
 $editar = null; $folgas = [];
 if (isset($_GET['editar'])) {
     $st = $pdo->prepare('SELECT * FROM barbeiros WHERE id=?');
@@ -84,13 +109,35 @@ require __DIR__ . '/_topo.php';
 ?>
 <div class="grid gap-8 lg:grid-cols-3">
     <div class="space-y-6 h-fit">
-        <form method="post" class="bg-card border border-white/5 rounded-xl p-4 space-y-3">
+        <form method="post" enctype="multipart/form-data" data-enviando class="bg-card border border-white/5 rounded-xl p-4 space-y-3">
             <?= csrf_campo() ?><input type="hidden" name="id" value="<?= (int)($editar['id'] ?? 0) ?>">
             <h2 class="font-semibold text-white"><?= $editar ? 'Editar barbeiro' : 'Novo barbeiro' ?></h2>
+            <!-- Foto: aparece no site num círculo com anel dourado -->
+            <?php $fotoAtual = (string)($editar['foto'] ?? ''); ?>
+            <div class="flex items-center gap-4">
+                <label class="cursor-pointer shrink-0" title="Escolher foto">
+                    <span class="relative block w-24 h-24 rounded-full border-2 border-ouro p-1">
+                        <span class="block w-full h-full rounded-full overflow-hidden bg-fundo flex items-center justify-center">
+                            <img id="prev-foto" src="<?= $fotoAtual ? e(foto_url($fotoAtual, '../')) : '' ?>" alt="" class="<?= $fotoAtual ? '' : 'hidden' ?> w-full h-full object-cover">
+                            <span id="txt-foto" class="<?= $fotoAtual ? 'hidden' : '' ?> text-2xl">📷</span>
+                        </span>
+                    </span>
+                    <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="sr-only foto-input" data-alvo="foto">
+                </label>
+                <div class="text-sm">
+                    <p class="text-white">Foto do barbeiro</p>
+                    <p class="text-xs text-neutral-500">Toque no círculo para <?= $fotoAtual ? 'trocar' : 'escolher' ?>. De preferência o rosto, de frente.</p>
+                    <?php if ($fotoAtual): ?>
+                        <label class="mt-1 inline-flex items-center gap-1 text-xs text-red-400"><input type="checkbox" name="remover_foto" class="accent-red-500"> remover foto</label>
+                    <?php endif; ?>
+                </div>
+            </div>
             <input name="nome" placeholder="Nome" required value="<?= e($editar['nome'] ?? '') ?>" class="<?= $campo ?>">
             <input name="especialidade" placeholder="Especialidade (ex: degradê)" value="<?= e($editar['especialidade'] ?? '') ?>" class="<?= $campo ?>">
-            <input name="foto" placeholder="URL da foto (opcional)" value="<?= e($editar['foto'] ?? '') ?>" class="<?= $campo ?>">
-            <label class="block text-xs text-neutral-500">Comissão (%)<input name="comissao" type="number" min="0" max="100" value="<?= e($editar['comissao'] ?? 50) ?>" class="<?= $campo ?> mt-1"></label>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="block text-xs text-neutral-500">Comissão (%)<input name="comissao" type="number" min="0" max="100" value="<?= e($editar['comissao'] ?? 50) ?>" class="<?= $campo ?> mt-1"></label>
+                <label class="block text-xs text-neutral-500">Ordem no site<input name="ordem" type="number" value="<?= e($editar['ordem'] ?? 0) ?>" title="Menor aparece primeiro" class="<?= $campo ?> mt-1"></label>
+            </div>
             <div>
                 <p class="text-xs text-neutral-500 mb-1">Dias de trabalho</p>
                 <div class="flex flex-wrap gap-2">
@@ -116,7 +163,7 @@ require __DIR__ . '/_topo.php';
             <?php else: ?>
                 <p class="text-xs text-neutral-500">Integração com o Google desligada. Veja o passo a passo em GOOGLE-AGENDA.md.</p>
             <?php endif; ?>
-            <button class="w-full bg-ouro text-black font-semibold py-2 rounded-lg">Salvar</button>
+            <button data-botao-envio class="w-full bg-ouro text-black font-semibold py-2 rounded-lg disabled:opacity-50">Salvar</button>
             <?php if ($editar): ?><a href="barbeiros.php" class="block text-center text-sm text-neutral-500">Cancelar edição</a><?php endif; ?>
         </form>
 
@@ -143,7 +190,18 @@ require __DIR__ . '/_topo.php';
     <div class="lg:col-span-2 grid gap-3 sm:grid-cols-2 h-fit">
         <?php foreach ($lista as $b): ?>
             <div class="bg-card border border-white/5 rounded-xl p-4 <?= $b['ativo'] ? '' : 'opacity-50' ?>">
-                <p class="font-semibold text-white"><?= e($b['nome']) ?></p>
+                <div class="flex items-center gap-3">
+                    <span class="w-12 h-12 shrink-0 rounded-full border border-ouro p-0.5">
+                        <span class="block w-full h-full rounded-full overflow-hidden bg-fundo flex items-center justify-center">
+                            <?php if ($b['foto']): ?>
+                                <img src="<?= e(foto_url($b['foto'], '../')) ?>" alt="" class="w-full h-full object-cover">
+                            <?php else: ?>
+                                <span class="font-script text-xl text-white"><?= e(mb_substr($b['nome'], 0, 1)) ?></span>
+                            <?php endif; ?>
+                        </span>
+                    </span>
+                    <p class="font-semibold text-white"><?= e($b['nome']) ?></p>
+                </div>
                 <p class="text-sm text-neutral-400"><?= e($b['inicio']) ?>–<?= e($b['fim']) ?> · comissão <?= (float)$b['comissao'] ?>%</p>
                 <p class="text-xs text-neutral-500 mt-1">
                     <?= implode(' ', array_map(fn($d) => dias_semana()[(int)$d] ?? '', array_filter(explode(',', $b['dias']), 'strlen'))) ?>
@@ -168,4 +226,5 @@ require __DIR__ . '/_topo.php';
         <?php endforeach; ?>
     </div>
 </div>
+<script src="../assets/foto-upload.js"></script>
 <?php require __DIR__ . '/_rodape.php'; ?>

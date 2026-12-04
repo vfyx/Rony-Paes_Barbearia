@@ -2,25 +2,11 @@
 require __DIR__ . '/../includes/functions.php';
 exigir_admin();
 $pdo = db();
-$pasta = __DIR__ . '/../uploads/destaques';
+$pasta = 'destaques';
 
-/** Valida e salva uma foto enviada. Retorna o caminho público (uploads/destaques/...) ou null. */
-function salvar_foto(array $arq, string $pasta): ?string
-{
-    if (($arq['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $arq['size'] > 8 * 1024 * 1024) return null;
-    $tipos = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($arq['tmp_name']);
-    if (!isset($tipos[$mime]) || !getimagesize($arq['tmp_name'])) return null;
-    if (!is_dir($pasta)) mkdir($pasta, 0775, true);
-    $nome = bin2hex(random_bytes(10)) . '.' . $tipos[$mime];
-    return move_uploaded_file($arq['tmp_name'], "$pasta/$nome") ? "uploads/destaques/$nome" : null;
-}
-
-function apagar_foto(string $caminho): void
-{
-    $arquivo = __DIR__ . '/../' . $caminho;
-    if (str_starts_with($caminho, 'uploads/destaques/') && is_file($arquivo)) @unlink($arquivo);
-}
+// Atalhos para as funções de imagem de includes/functions.php
+function salvar_foto(array $arq, string $pasta): ?string { return salvar_imagem($arq, $pasta); }
+function apagar_foto(string $caminho): void { apagar_imagem($caminho); }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_validar();
@@ -85,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $lista = $pdo->query('SELECT d.*, b.nome barbeiro_nome FROM destaques d LEFT JOIN barbeiros b ON b.id=d.barbeiro_id
     ORDER BY d.ativo DESC, d.criado_em DESC')->fetchAll();
-$barbeiros = $pdo->query('SELECT id, nome FROM barbeiros WHERE ativo=1 ORDER BY nome')->fetchAll();
+$barbeiros = $pdo->query('SELECT id, nome FROM barbeiros WHERE ativo=1 ORDER BY ordem, nome')->fetchAll();
 $editar = null;
 if (isset($_GET['editar'])) {
     $st = $pdo->prepare('SELECT * FROM destaques WHERE id=?');
@@ -98,7 +84,7 @@ $pagina = 'destaques';
 require __DIR__ . '/_topo.php';
 ?>
 <div class="grid gap-8 lg:grid-cols-3">
-    <form method="post" enctype="multipart/form-data" id="formDestaque" class="bg-card border border-white/5 rounded-xl p-4 space-y-3 h-fit">
+    <form method="post" enctype="multipart/form-data" id="formDestaque" data-enviando class="bg-card border border-white/5 rounded-xl p-4 space-y-3 h-fit">
         <?= csrf_campo() ?><input type="hidden" name="id" value="<?= (int)($editar['id'] ?? 0) ?>">
         <h2 class="font-semibold text-white"><?= $editar ? 'Editar antes e depois' : 'Novo antes e depois' ?></h2>
         <p class="text-xs text-neutral-500">
@@ -125,7 +111,7 @@ require __DIR__ . '/_topo.php';
                 <option value="<?= $b['id'] ?>" <?= (int)($editar['barbeiro_id'] ?? 0) === (int)$b['id'] ? 'selected' : '' ?>><?= e($b['nome']) ?></option>
             <?php endforeach; ?>
         </select>
-        <button id="btnEnviar" class="w-full bg-ouro text-black font-semibold py-2 rounded-lg disabled:opacity-50"><?= $editar ? 'Salvar alterações' : 'Publicar' ?></button>
+        <button id="btnEnviar" data-botao-envio class="w-full bg-ouro text-black font-semibold py-2 rounded-lg disabled:opacity-50"><?= $editar ? 'Salvar alterações' : 'Publicar' ?></button>
         <?php if ($editar): ?><a href="destaques.php" class="block text-center text-sm text-neutral-500">Cancelar edição</a><?php endif; ?>
     </form>
 
@@ -154,43 +140,5 @@ require __DIR__ . '/_topo.php';
     </div>
 </div>
 
-<script>
-// Reduz as fotos no próprio celular/computador antes de enviar (fica leve e rápido no site)
-const MAX = 1600;
-function reduzir(arquivo) {
-    return new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => {
-            const escala = Math.min(1, MAX / Math.max(img.width, img.height));
-            const c = document.createElement('canvas');
-            c.width = Math.round(img.width * escala);
-            c.height = Math.round(img.height * escala);
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            c.toBlob(b => resolve(b ? new File([b], 'foto.jpg', { type: 'image/jpeg' }) : arquivo), 'image/jpeg', 0.85);
-            URL.revokeObjectURL(img.src);
-        };
-        img.onerror = () => resolve(arquivo);
-        img.src = URL.createObjectURL(arquivo);
-    });
-}
-document.querySelectorAll('.foto-input').forEach(input => {
-    input.addEventListener('change', async () => {
-        const f = input.files[0];
-        if (!f) return;
-        const menor = await reduzir(f);
-        const dt = new DataTransfer();
-        dt.items.add(menor);
-        input.files = dt.files;
-        const prev = document.getElementById('prev-' + input.dataset.alvo);
-        prev.src = URL.createObjectURL(menor);
-        prev.classList.remove('hidden');
-        document.getElementById('txt-' + input.dataset.alvo).classList.add('hidden');
-    });
-});
-document.getElementById('formDestaque').addEventListener('submit', () => {
-    const b = document.getElementById('btnEnviar');
-    b.disabled = true;
-    b.textContent = 'Enviando…';
-});
-</script>
+<script src="../assets/foto-upload.js"></script>
 <?php require __DIR__ . '/_rodape.php'; ?>

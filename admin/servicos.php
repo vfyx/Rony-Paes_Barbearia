@@ -12,12 +12,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dados = [
             trim($_POST['nome'] ?? ''), trim($_POST['descricao'] ?? ''),
             (float)str_replace(',', '.', $_POST['preco'] ?? 0), max(5, (int)($_POST['duracao'] ?? 30)), (int)($_POST['ordem'] ?? 0),
+            isset(icones_servico()[$_POST['icone'] ?? '']) ? $_POST['icone'] : '',
         ];
         if ($dados[0] === '') { $_SESSION['flash'] = 'Informe o nome.'; header('Location: servicos.php'); exit; }
         if ($id) {
-            $pdo->prepare('UPDATE servicos SET nome=?, descricao=?, preco=?, duracao=?, ordem=? WHERE id=?')->execute([...$dados, $id]);
+            $pdo->prepare('UPDATE servicos SET nome=?, descricao=?, preco=?, duracao=?, ordem=?, icone=? WHERE id=?')->execute([...$dados, $id]);
         } else {
-            $pdo->prepare('INSERT INTO servicos (nome, descricao, preco, duracao, ordem) VALUES (?,?,?,?,?)')->execute($dados);
+            $pdo->prepare('INSERT INTO servicos (nome, descricao, preco, duracao, ordem, icone) VALUES (?,?,?,?,?,?)')->execute($dados);
         }
         $_SESSION['flash'] = 'Serviço salvo.';
     }
@@ -48,6 +49,24 @@ require __DIR__ . '/_topo.php';
             <label class="text-xs text-neutral-500">Duração (min)<input name="duracao" type="number" min="5" step="5" required value="<?= e($editar['duracao'] ?? 30) ?>" class="<?= $campo ?> mt-1"></label>
             <label class="text-xs text-neutral-500">Ordem<input name="ordem" type="number" value="<?= e($editar['ordem'] ?? 0) ?>" class="<?= $campo ?> mt-1"></label>
         </div>
+        <div>
+            <p class="text-xs text-neutral-500 mb-1">Ícone no site</p>
+            <?php $iconeAtual = $editar['icone'] ?? ''; ?>
+            <div class="grid grid-cols-5 gap-2">
+                <label title="Automático (escolhe pelo nome do serviço)" class="cursor-pointer">
+                    <input type="radio" name="icone" value="" class="peer sr-only" <?= $iconeAtual === '' ? 'checked' : '' ?>>
+                    <span class="h-11 rounded-lg border border-white/10 flex items-center justify-center text-[10px] text-neutral-400 peer-checked:border-ouro peer-checked:text-ouro peer-checked:bg-ouro/10">Auto</span>
+                </label>
+                <?php foreach (icones_servico() as $k => $rotulo): ?>
+                    <label title="<?= e($rotulo) ?>" class="cursor-pointer">
+                        <input type="radio" name="icone" value="<?= $k ?>" class="peer sr-only" <?= $iconeAtual === $k ? 'checked' : '' ?>>
+                        <span class="h-11 rounded-lg border border-white/10 flex items-center justify-center text-neutral-400 peer-checked:border-ouro peer-checked:text-ouro peer-checked:bg-ouro/10 hover:text-white">
+                            <?= icone_traco($k, 'h-5 w-5') ?>
+                        </span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </div>
         <button class="w-full bg-ouro text-black font-semibold py-2 rounded-lg">Salvar</button>
         <?php if ($editar): ?><a href="servicos.php" class="block text-center text-sm text-neutral-500">Cancelar edição</a><?php endif; ?>
     </form>
@@ -55,6 +74,7 @@ require __DIR__ . '/_topo.php';
     <div class="lg:col-span-2 space-y-2">
         <?php foreach ($lista as $s): ?>
             <div class="bg-card border border-white/5 rounded-xl p-4 flex items-center gap-3 <?= $s['ativo'] ? '' : 'opacity-50' ?>">
+                <span class="w-10 h-10 shrink-0 rounded-full border border-ouro/50 text-ouro flex items-center justify-center"><?= icone_servico($s) ?></span>
                 <div class="flex-1">
                     <p class="font-semibold text-white"><?= e($s['nome']) ?></p>
                     <p class="text-sm text-neutral-400"><?= dinheiro($s['preco']) ?> · <?= (int)$s['duracao'] ?> min</p>

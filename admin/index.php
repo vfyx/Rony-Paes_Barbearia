@@ -37,10 +37,74 @@ $st = $pdo->prepare("SELECT s.nome, COUNT(*) qtd FROM agendamentos a JOIN servic
 $st->execute([$mes]);
 $topServicos = $st->fetchAll();
 
+// Agendamentos do site esperando confirmação
+$pendentes = $pdo->query("SELECT a.id, a.inicio, c.nome cliente_nome, c.telefone, s.nome servico_nome, b.nome barbeiro_nome
+    FROM agendamentos a JOIN clientes c ON c.id=a.cliente_id JOIN servicos s ON s.id=a.servico_id JOIN barbeiros b ON b.id=a.barbeiro_id
+    WHERE a.status='agendado' AND a.confirmado=0 AND a.inicio >= NOW() ORDER BY a.inicio")->fetchAll();
+
+// Atendimentos que já passaram e ninguém marcou (concluído ou falta)
+$semFechamento = $pdo->query("SELECT a.id, a.inicio, a.preco, c.nome cliente_nome, c.telefone, s.nome servico_nome, b.nome barbeiro_nome
+    FROM agendamentos a JOIN clientes c ON c.id=a.cliente_id JOIN servicos s ON s.id=a.servico_id JOIN barbeiros b ON b.id=a.barbeiro_id
+    WHERE a.status='agendado' AND a.fim < NOW() ORDER BY a.inicio")->fetchAll();
+
 $titulo = 'Painel';
 $pagina = 'index';
 require __DIR__ . '/_topo.php';
 ?>
+<?php if ($semFechamento): ?>
+    <section id="fechamento" class="mb-6 bg-red-500/5 border border-red-500/40 rounded-2xl p-4">
+        <h2 class="flex items-center gap-2 font-semibold text-white">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+            <?= count($semFechamento) ?> atendimento<?= count($semFechamento) > 1 ? 's' : '' ?> sem fechamento
+        </h2>
+        <p class="text-xs text-neutral-400 mt-1">O horário já passou. Marque se o cliente veio e pagou (entra no caixa e nas comissões) ou se faltou.</p>
+        <div class="mt-4 grid gap-2 md:grid-cols-2">
+            <?php foreach ($semFechamento as $p): ?>
+                <div class="bg-card border border-white/5 rounded-xl p-3 flex flex-wrap items-center gap-3">
+                    <div class="text-center shrink-0 w-14">
+                        <p class="text-xs text-neutral-500"><?= date('d/m', strtotime($p['inicio'])) ?></p>
+                        <p class="text-lg font-bold text-white leading-tight"><?= substr($p['inicio'], 11, 5) ?></p>
+                    </div>
+                    <div class="flex-1 min-w-[140px]">
+                        <p class="font-semibold text-white truncate"><?= e($p['cliente_nome']) ?></p>
+                        <p class="text-xs text-neutral-400 truncate"><?= e($p['servico_nome']) ?> · <?= e($p['barbeiro_nome']) ?> · <?= dinheiro($p['preco']) ?></p>
+                    </div>
+                    <?php $voltarFech = 'index.php'; include __DIR__ . '/_fechamento.php'; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
+<?php if ($pendentes): ?>
+    <section id="pendentes" class="mb-8 bg-ouro/5 border border-ouro/40 rounded-2xl p-4">
+        <h2 class="flex items-center gap-2 font-semibold text-white">
+            <span class="w-2.5 h-2.5 rounded-full bg-ouro animate-pulse"></span>
+            <?= count($pendentes) ?> agendamento<?= count($pendentes) > 1 ? 's' : '' ?> esperando confirmação
+        </h2>
+        <p class="text-xs text-neutral-400 mt-1">O horário já está reservado. Confirme, ou recuse para liberar o horário.</p>
+        <div class="mt-4 grid gap-2 md:grid-cols-2">
+            <?php foreach ($pendentes as $p): ?>
+                <div class="bg-card border border-white/5 rounded-xl p-3 flex flex-wrap items-center gap-3">
+                    <div class="text-center shrink-0 w-14">
+                        <p class="text-xs text-neutral-500"><?= date('d/m', strtotime($p['inicio'])) ?></p>
+                        <p class="text-lg font-bold text-white leading-tight"><?= substr($p['inicio'], 11, 5) ?></p>
+                    </div>
+                    <div class="flex-1 min-w-[140px]">
+                        <p class="font-semibold text-white truncate"><?= e($p['cliente_nome']) ?></p>
+                        <p class="text-xs text-neutral-400 truncate"><?= e($p['servico_nome']) ?> · <?= e($p['barbeiro_nome']) ?></p>
+                        <a href="<?= e(link_whatsapp($p['telefone'])) ?>" target="_blank" class="text-xs text-neutral-500 hover:text-[#25D366]"><?= e(formatar_telefone($p['telefone'])) ?></a>
+                    </div>
+                    <form method="post" action="acao.php" class="flex gap-2 text-sm">
+                        <?= csrf_campo() ?><input type="hidden" name="id" value="<?= $p['id'] ?>"><input type="hidden" name="voltar" value="index.php">
+                        <button name="acao" value="confirmar" class="bg-ouro text-black font-semibold px-3 py-2 rounded-lg">Confirmar</button>
+                        <button name="acao" value="recusar" onclick="return confirm('Recusar este horário? Ele volta a ficar livre para outros clientes.')"
+                            class="px-3 py-2 rounded-lg border border-red-500/30 text-red-400 hover:border-red-400">Recusar</button>
+                    </form>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
     <?php foreach ([
         ['Hoje', dinheiro($fatHoje)],

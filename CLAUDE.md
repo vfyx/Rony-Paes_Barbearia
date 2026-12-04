@@ -25,6 +25,8 @@ O dono do projeto fala português (Brasil). Responda sempre em português.
 - `docker/mysql/migracoes/`: ALTER TABLE para bancos que já existem (um arquivo por mudança)
 - `includes/google_agenda.php`: integração com o Google Agenda via conta de serviço (sem biblioteca; JWT com openssl + curl). `google_sincronizar($id)` deve ser chamada depois de qualquer mudança num agendamento. Credencial em `credenciais/google.json` (bloqueada por .htaccess). Passo a passo em `GOOGLE-AGENDA.md`.
 - `destaques.php` + `admin/destaques.php`: galeria "antes e depois" (tabela `destaques`, fotos em `uploads/destaques/`, que só serve imagens). O painel reduz as fotos no navegador antes de enviar (o PHP não tem GD).
+- Tabela `configuracoes` (`ajuste()` / `salvar_ajuste()`): valores mudados pelo painel. A senha trocada em `admin/conta.php` fica lá e vale mais que a do config.php (`admin_senha_hash()`).
+- Painel: `admin/novidades.php` + `assets/painel.js` avisam agendamento novo a cada 30 s; fotos da equipe e dos destaques usam `salvar_imagem()` (pasta `uploads/`).
 - Agendamentos têm `confirmado` (o dono aprova no painel; o horário já fica bloqueado desde a reserva).
 
 ## Decisões e convenções

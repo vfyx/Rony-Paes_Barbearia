@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS barbeiros (
     almoco_inicio CHAR(5) NULL DEFAULT '12:00',
     almoco_fim CHAR(5) NULL DEFAULT '13:00',
     google_agenda_id VARCHAR(255) NOT NULL DEFAULT '',  -- ID da agenda Google do barbeiro (geralmente o Gmail dele)
+    ordem INT NOT NULL DEFAULT 0,                        -- ordem no site (menor primeiro)
     ativo TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -22,6 +23,7 @@ CREATE TABLE IF NOT EXISTS servicos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(80) NOT NULL,
     descricao VARCHAR(255) NOT NULL DEFAULT '',
+    icone VARCHAR(20) NOT NULL DEFAULT '',  -- ícone no site ('' = automático pelo nome)
     preco DECIMAL(10,2) NOT NULL,
     duracao INT NOT NULL,                              -- minutos
     ativo TINYINT(1) NOT NULL DEFAULT 1,
@@ -68,6 +70,12 @@ CREATE TABLE IF NOT EXISTS bloqueios (
     motivo VARCHAR(120) NOT NULL DEFAULT '',
     KEY idx_barbeiro_data (barbeiro_id, data),
     CONSTRAINT fk_bl_barbeiro FOREIGN KEY (barbeiro_id) REFERENCES barbeiros(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Configurações alteradas pelo painel (senha do admin, avisos etc.)
+CREATE TABLE IF NOT EXISTS configuracoes (
+    chave VARCHAR(50) PRIMARY KEY,
+    valor TEXT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Galeria "antes e depois" (fotos ficam em uploads/destaques/)

@@ -33,11 +33,11 @@ csrf_validar();
 switch ($acao) {
     case 'concluir':
         $pg = in_array($_POST['pagamento'] ?? '', ['pix', 'cartao', 'dinheiro'], true) ? $_POST['pagamento'] : 'pix';
-        $pdo->prepare("UPDATE agendamentos SET status='concluido', pagamento=? WHERE id=?")->execute([$pg, $id]);
+        $pdo->prepare("UPDATE agendamentos SET status='concluido', pagamento=?, confirmado=1 WHERE id=?")->execute([$pg, $id]);
         $_SESSION['flash'] = 'Atendimento concluído e lançado no caixa.';
         break;
     case 'falta':
-        $pdo->prepare("UPDATE agendamentos SET status='falta' WHERE id=?")->execute([$id]);
+        $pdo->prepare("UPDATE agendamentos SET status='falta', confirmado=1 WHERE id=?")->execute([$id]);
         $_SESSION['flash'] = 'Falta registrada.';
         break;
     case 'confirmar':

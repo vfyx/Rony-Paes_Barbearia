@@ -8,13 +8,14 @@ return [
     'nome'        => 'Rony Paes Barbearia',
     'slogan'      => 'Estilo, precisão e respeito pela tradição.',
     'instagram'   => 'ronypaesbarbearia',
-    'whatsapp'    => '5500000000000',          // DDI + DDD + número, só dígitos (ex: 5511999998888)
+    'whatsapp'    => '5513982303725',          // DDI + DDD + número, só dígitos (ex: 5511999998888)
     'endereco'    => 'Av. Rui Barbosa, 1292A - Satélite, Itanhaém - SP',
-    'logo'        => 'assets/logo.png',         // arquivo do logo (se não existir, o site mostra o nome em texto)
-    'foto_hero'   => 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1600&q=70',
+    'desde'       => 2012,                      // ano de fundação (selo "Desde 2012" no site)
+    'logo'        => 'assets/logo.svg',       // arquivo do logo (se não existir, o site mostra o nome em texto)
+    'foto_hero'   => 'assets/barbearia.jpg',      // foto de fundo do topo do site (se o arquivo não existir, usa uma foto genérica)
 
     // Cores (hex). Troque para as cores do Instagram/logo da barbearia.
-    'cor_primaria' => '#C9A24B', // dourado
+    'cor_primaria' => '#E8AF2D', // dourado (o mesmo do logo)
     'cor_fundo'    => '#0B0B0B', // preto
     'cor_card'     => '#161616',
 
