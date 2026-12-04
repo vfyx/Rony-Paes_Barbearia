@@ -1,0 +1,76 @@
+# Sobe tudo com:  docker compose up -d
+#   Site ............ http://localhost:8080
+#   Painel .......... http://localhost:8080/admin
+#   phpMyAdmin ...... http://localhost:8081
+services:
+  # Banco de dados MySQL
+  db:
+    image: mysql:8.4
+    container_name: barbearia-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-barbearia}
+      MYSQL_USER: ${DB_USER:-barbearia}
+      MYSQL_PASSWORD: ${DB_PASS:-barbearia123}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:-root123}
+      TZ: America/Sao_Paulo
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - db_data:/var/lib/mysql                                # dados ficam salvos mesmo se o container for removido
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro   # cria as tabelas na 1ª vez
+    ports:
+      - "127.0.0.1:3306:3306"                                 # acesso local por DBeaver, Workbench etc.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASS:-root123}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Site + painel (PHP 8.3 + Apache)
+  app:
+    build: .
+    container_name: barbearia-app
+    restart: unless-stopped
+    environment: &app_env
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-barbearia}
+      DB_USER: ${DB_USER:-barbearia}
+      DB_PASS: ${DB_PASS:-barbearia123}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./:/var/www/html          # edite os arquivos e veja na hora, sem rebuild
+    ports:
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Lembretes automáticos do WhatsApp (roda a cada 15 min; só envia se a API estiver ativa no config.php)
+  lembretes:
+    build: .
+    container_name: barbearia-lembretes
+    restart: unless-stopped
+    environment: *app_env
+    volumes:
+      - ./:/var/www/html
+    command: ["sh", "-c", "while true; do php /var/www/html/cron/lembretes.php; sleep 900; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Interface web para ver/editar o banco
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: barbearia-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+      UPLOAD_LIMIT: 32M
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - db
+
+volumes:
+  db_data:

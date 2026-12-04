@@ -1,0 +1,15 @@
+# Senhas e credenciais (nunca vão para o GitHub)
+.env
+credenciais/*
+!credenciais/.htaccess
+
+# Fotos enviadas pelo painel (ficam só no servidor)
+uploads/destaques/*
+!uploads/destaques/.gitkeep
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.zip

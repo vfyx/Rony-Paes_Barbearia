@@ -1,0 +1,2 @@
+# Arquivos de credencial nunca podem ser abertos pelo navegador
+Require all denied

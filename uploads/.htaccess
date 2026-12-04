@@ -1,0 +1,9 @@
+# Pasta de fotos enviadas pelo painel: só imagens podem ser abertas (nunca scripts)
+Options -Indexes
+Require all denied
+<FilesMatch "(?i)\.(jpe?g|png|webp)$">
+  Require all granted
+</FilesMatch>
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
