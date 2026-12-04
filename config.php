@@ -9,6 +9,7 @@ return [
     'slogan'      => 'Estilo, precisão e respeito pela tradição.',
     'instagram'   => 'ronypaesbarbearia',
     'whatsapp'    => '5513982303725',          // DDI + DDD + número, só dígitos (ex: 5511999998888)
+    'whatsapp_mensagem' => 'Olá, Rony! 👋 Vim pelo site da barbearia e queria tirar uma dúvida:', // texto que já vem escrito ao clicar no WhatsApp do site
     'endereco'    => 'Av. Rui Barbosa, 1292A - Satélite, Itanhaém - SP',
     'desde'       => 2012,                      // ano de fundação (selo "Desde 2012" no site)
     'logo'        => 'assets/logo.svg',       // arquivo do logo (se não existir, o site mostra o nome em texto)
